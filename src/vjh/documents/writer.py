@@ -165,7 +165,7 @@ def build_writer_user(job, evaluation: dict | None, cv_profile: str | None,
 
 
 def _call(llm: LLM, system: str, user: str, schema: dict, settings: Settings) -> dict:
-    res = llm.complete_json(system=system, user=user, schema=schema, model=settings.llm.strong_model)
+    res = llm.complete_json(system=system, user=user, schema=schema, model=settings.llm.writing_model)
     if res.stop_reason in ("refusal", "max_tokens"):
         raise RuntimeError(f"writer stopped: {res.stop_reason}")
     return json.loads(res.text)
@@ -198,7 +198,7 @@ def revise_letter(llm: LLM, draft: LetterPlan, *, lang: str, job, evaluation: di
     try:
         edited = LetterPlan.model_validate(_call(llm, system, user, letter_schema(), settings))
     except Exception as exc:  # noqa: BLE001 - the draft already passed the gate; keep it
-        from ..llm.claude_code import BackendUnavailable
+        from ..llm.client import BackendUnavailable
         if isinstance(exc, BackendUnavailable):
             raise
         return draft, [f"letter edit pass failed ({type(exc).__name__}), kept the first draft"]

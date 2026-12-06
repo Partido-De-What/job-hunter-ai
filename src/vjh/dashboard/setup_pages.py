@@ -1,6 +1,6 @@
 """Dashboard: first-run setup wizard and the Settings page.
 
-The wizard reads the CV with the user's own Claude, asks only what a CV cannot answer
+The wizard reads the CV with the selected AI backend, asks only what a CV cannot answer
 (honest language levels, where to work, what kind of job), drafts the search, sets up the
 email report and the schedule, and starts the first run. Everything stays editable on the
 Settings page. Passwords are typed by the user into their own .env and never shown again.
@@ -29,7 +29,7 @@ from vjh.models.settings import Settings
 from vjh.setup import cv_import, files
 from vjh.setup.search_setup import SearchAnswers, apply_search, draft_search
 
-STEPS = ["Claude and your CV", "Your profile", "Your search", "Email reports", "Schedule", "Finish"]
+STEPS = ["AI connection and your CV", "Your profile", "Your search", "Email reports", "Schedule", "Finish"]
 LEVEL_HELP = ("native, C2 (mastery), C1 (fluent, professional), B2 (good, independent), B1 (intermediate), "
               "A2 (basic), A1 (beginner). Be honest: CVs and letters never claim more than this.")
 # Common providers: host and port are filled in from the sender's address.
@@ -77,11 +77,6 @@ def _llm(cfg: AppConfig):
     return make(cfg)
 
 
-def claude_status(cfg: AppConfig) -> tuple[bool, str]:
-    from vjh.cli_pipeline import backend_ready
-    return backend_ready(cfg)
-
-
 def _new_console(args: list[str], cwd: Path) -> None:
     """Start a program in its own window (Windows), so the user can watch and close it."""
     if on_linux():  # no console windows: detached, so stopping the dashboard does not stop the run
@@ -96,8 +91,28 @@ def _started() -> str:
             else "Started in a separate window.")
 
 
-def _claude_login_box(cfg: AppConfig) -> bool:
-    ok, why = claude_status(cfg)
+AI_BACKENDS = {"claude_code": "Claude subscription", "openai_oauth": "ChatGPT plan", "api": "Anthropic API key"}
+
+
+def _choose_backend(cfg: AppConfig) -> None:
+    options = list(AI_BACKENDS)
+    current = cfg.settings.llm.backend
+    selected = st.selectbox("AI provider", options, index=options.index(current), format_func=AI_BACKENDS.get)
+    if selected != current and st.button("Switch AI provider", type="primary"):
+        if save_settings(cfg, {"llm.backend": selected}):
+            st.rerun()
+
+
+def _ai_login_box(cfg: AppConfig) -> bool:
+    from vjh.cli_pipeline import backend_ready
+
+    ok, why = backend_ready(cfg)
+    if cfg.settings.llm.backend == "api":
+        (st.success if ok else st.warning)(why)
+        return ok
+    if cfg.settings.llm.backend == "openai_oauth":
+        return _openai_login_box(cfg, ok, why)
+
     if ok:
         st.success(f"Claude is connected: {why}.", icon=":material/check_circle:")
         return True
@@ -119,6 +134,26 @@ def _claude_login_box(cfg: AppConfig) -> bool:
         else:
             st.error(f"Claude Code is not installed. Run {'setup.sh' if on_linux() else 'Setup.bat'} again, or install it from "
                      "https://claude.com/claude-code, then reopen this page.")
+    c[1].button("Check again", icon=":material/refresh:")
+    return False
+
+
+def _openai_login_box(cfg: AppConfig, ok: bool, why: str) -> bool:
+    if ok:
+        st.success(why, icon=":material/check_circle:")
+        st.caption("Manage this connection with vjh openai accounts or vjh openai logout.")
+        return True
+    st.warning(why, icon=":material/link_off:")
+    st.markdown("Connect an eligible ChatGPT plan to evaluate jobs and draft documents. "
+                "Job Hunter sends the text needed for each AI task to OpenAI.")
+    c = st.columns([1, 1, 3])
+    if c[0].button("Continue with ChatGPT", icon=":material/login:", type="primary"):
+        if on_linux():
+            st.info("Run this in a terminal in the Job Hunter folder. Finish in your browser, then click Check again.")
+            st.code('./.venv/bin/python -m vjh.cli openai login', language="bash")
+        else:
+            _new_console([sys.executable, "-m", "vjh.cli", "openai", "login"], cfg.root)
+            st.info("Finish signing in through your browser, then click Check again.")
     c[1].button("Check again", icon=":material/refresh:")
     return False
 
@@ -168,8 +203,9 @@ def _extract_path(cfg: AppConfig) -> Path:
 
 
 def _step_cv(cfg: AppConfig) -> None:
-    st.subheader("1 · Connect Claude and add your CV", anchor=False)
-    connected = _claude_login_box(cfg)
+    st.subheader("1 · Connect your AI provider and add your CV", anchor=False)
+    _choose_backend(cfg)
+    connected = _ai_login_box(cfg)
     cv_dir = cfg.root / cfg.settings.paths.cv_dir
     a, b = st.columns(2)
     with a:
@@ -189,7 +225,7 @@ def _step_cv(cfg: AppConfig) -> None:
     if cv and st.button("Read my CV (about 1 minute)", icon=":material/auto_awesome:", type="primary",
                         disabled=not connected):
         try:
-            with st.spinner("Claude is reading your CV. Nothing is invented: unclear points become questions."):
+            with st.spinner("The AI is reading your CV. Nothing is invented: unclear points become questions."):
                 extracted = cv_import.read_cv(_llm(cfg), cv_import.cv_text(cv), cfg.settings)
             cfg.personal_dir.mkdir(parents=True, exist_ok=True)
             _extract_path(cfg).write_text(json.dumps(extracted, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -340,7 +376,7 @@ def _step_search(cfg: AppConfig) -> None:
                                 min_salary=float(salary), currency=currency.strip() or "EUR",
                                 document_languages=doc_langs or ["en"])
         try:
-            with st.spinner("Claude is drafting search terms, location filters and CV styles for you..."):
+            with st.spinner("The AI is drafting search terms, location filters and CV styles..."):
                 d = draft_search(_llm(cfg), load_profile(cfg.profile_path), s, answers)
                 notes = apply_search(cfg.root, cfg.profile_path, d, answers)
             save_settings(cfg, {"collection.allow_jobspy": bool(jobspy)})
@@ -440,7 +476,7 @@ def schedule_form(cfg: AppConfig, key: str) -> None:
         when = c[0].time_input("At what time", time(hh, mm), step=900)
         quiet = c[1].toggle("Email me even on days with nothing new", value=not a.email_only_when_news)
         st.caption("Your computer must be on (it may be asleep: a missed run starts when it wakes up). "
-                   "Each run uses your Claude plan for the new jobs only.")
+                   "Each run evaluates the new jobs through your selected AI provider.")
         go = st.form_submit_button("Save schedule", type="primary", icon=":material/schedule:")
     kind = getattr(schedule, "LABEL", "Windows task")
     if go:
@@ -515,7 +551,7 @@ def _step_finish(cfg: AppConfig) -> None:
             except RuntimeError as exc:
                 st.error(str(exc))
     with c[1].container(border=True):
-        st.markdown("**First search**  \nCollects jobs, filters them and lets Claude rate the new ones "
+        st.markdown("**First search**  \nCollects jobs, filters them and rates the new ones through your AI provider "
                     f"(at most {cfg.settings.llm.subscription_daily_max_jobs} today). Takes 10-30 minutes.")
         if st.button("Start the first search now", icon=":material/play_arrow:", type="primary"):
             _new_console([sys.executable, "-m", "vjh.cli", "run-daily", "--log"], cfg.root)
@@ -678,7 +714,7 @@ def _settings_search(cfg: AppConfig) -> None:
                 st.success("Search terms saved.")
             except Exception as exc:  # noqa: BLE001
                 st.error(f"Not saved: {exc}")
-        c[1].button("Redo the search setup with Claude", icon=":material/auto_awesome:", on_click=open_setup, args=(2,))
+        c[1].button("Redo the search setup with AI", icon=":material/auto_awesome:", on_click=open_setup, args=(2,))
 
 
 def _check_terms(d: dict, s: Settings) -> None:
@@ -688,17 +724,18 @@ def _check_terms(d: dict, s: Settings) -> None:
 
 def _settings_ai(cfg: AppConfig) -> None:
     llm, a = cfg.settings.llm, cfg.settings.automation
-    if llm.backend == "claude_code":
-        _claude_login_box(cfg)
-    else:
-        st.caption("Using the Anthropic API key in .env.")
-    models = list(llm.prices) or [llm.strong_model]
+    _choose_backend(cfg)
+    _ai_login_box(cfg)
+    is_openai = llm.backend == "openai_oauth"
     with st.form("set_ai"):
         c = st.columns(2)
-        screen = c[0].selectbox("Model for rating jobs", models, index=models.index(llm.screening_model)
-                                if llm.screening_model in models else 0)
-        strong = c[1].selectbox("Model for CVs and letters", models, index=models.index(llm.strong_model)
-                                if llm.strong_model in models else 0)
+        if is_openai:
+            screen = c[0].text_input("OpenAI model for rating jobs", llm.evaluation_model)
+            strong = c[1].text_input("OpenAI model for CVs and letters", llm.writing_model)
+        else:
+            models = list(dict.fromkeys([llm.screening_model, llm.strong_model, *llm.prices]))
+            screen = c[0].selectbox("Model for rating jobs", models, index=models.index(llm.screening_model))
+            strong = c[1].selectbox("Model for CVs and letters", models, index=models.index(llm.strong_model))
         c = st.columns(3)
         max_jobs = c[0].number_input("Jobs rated per day (protects your plan's limits)", 1, 500,
                                      llm.subscription_daily_max_jobs)
@@ -707,7 +744,12 @@ def _settings_ai(cfg: AppConfig) -> None:
         revise = st.toggle("Extra editing pass for natural cover letters (+1 AI call per letter)",
                            value=llm.letter_revision)
         go = st.form_submit_button("Save", type="primary", icon=":material/save:")
-    if go and save_settings(cfg, {"llm.screening_model": screen, "llm.strong_model": strong,
+    if go and (not screen.strip() or not strong.strip()):
+        st.error("Enter both model names.")
+        return
+    prefix = "openai_" if is_openai else ""
+    if go and save_settings(cfg, {f"llm.{prefix}screening_model": screen.strip(),
+                                  f"llm.{prefix}strong_model": strong.strip(),
                                   "llm.subscription_daily_max_jobs": int(max_jobs), "automation.auto_documents": auto,
                                   "automation.auto_documents_max_per_day": int(per_day),
                                   "llm.letter_revision": revise}):

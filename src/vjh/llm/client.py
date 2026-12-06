@@ -20,6 +20,10 @@ class LLMResult:
     refusal_category: str | None = None
 
 
+class BackendUnavailable(Exception):
+    """Stop the evaluation run when its provider cannot serve more requests."""
+
+
 class LLM(Protocol):
     def complete_json(self, *, system: str, user: str, schema: dict, model: str) -> LLMResult: ...
 

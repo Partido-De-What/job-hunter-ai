@@ -95,7 +95,7 @@ def _user_message(a: SearchAnswers) -> str:
 
 def draft_search(llm: LLM, profile: MasterProfile, settings: Settings, answers: SearchAnswers) -> dict:
     res = llm.complete_json(system=SEARCH_INSTRUCTIONS + "\n" + render_profile(profile, settings),
-                            user=_user_message(answers), schema=SEARCH_SCHEMA, model=settings.llm.strong_model)
+                            user=_user_message(answers), schema=SEARCH_SCHEMA, model=settings.llm.writing_model)
     if res.stop_reason in ("refusal", "max_tokens"):
         raise RuntimeError(f"the search setup stopped: {res.stop_reason}")
     return json.loads(res.text)

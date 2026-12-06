@@ -6,13 +6,13 @@ Every day it can:
 
 - **collect** new vacancies from job boards, employers and research institutes;
 - **filter out** the irrelevant ones, for free;
-- **evaluate** the rest against your profile with Claude;
+- **evaluate** the rest against your profile with your chosen AI provider;
 - **write** a tailored CV and cover letter for very good matches;
 - **email** you a short report.
 
 You decide everything that matters. **Nothing is ever sent to an employer**: you review the documents, apply yourself, and record it.
 
-Everything runs on your own computer. Your CV, profile, documents and database never leave it, apart from the job texts and profile facts sent to Claude for evaluation and writing.
+Everything runs on your own computer. Your CV, profile, documents and database never leave it, apart from the job texts and profile facts sent to the configured AI provider for evaluation and writing.
 
 More detail: [docs/SPECIFICATION.md](docs/SPECIFICATION.md) (requirements) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (design).
 
@@ -41,7 +41,7 @@ More detail: [docs/SPECIFICATION.md](docs/SPECIFICATION.md) (requirements) · [d
 - **Windows 10 or 11** or **Linux** (Ubuntu 24.04, Debian 13, Fedora and similar), with **Python 3.12 or newer** and **Git**.
   - On macOS the daily scheduler and the desktop icon are not supported yet. Ask Claude Code to adapt them.
 - For PDFs: **Microsoft Word** on Windows, **LibreOffice Writer** and the **Carlito** font on Linux (see [On Linux](#on-linux-run-setupsh)). Without them you still get Word files.
-- **A Claude subscription** (Pro or Max) with [Claude Code](https://claude.com/claude-code) installed. Alternatively, an Anthropic API key, which is billed per use.
+- **An eligible ChatGPT plan**, or **a Claude subscription** (Pro or Max) with [Claude Code](https://claude.com/claude-code) installed. Alternatively, an Anthropic API key, which is billed per use.
 - Optional: a Gmail (or other) account for the morning email.
 
 ---
@@ -58,9 +58,9 @@ More detail: [docs/SPECIFICATION.md](docs/SPECIFICATION.md) (requirements) · [d
    - puts a **Job Hunter AI** icon on your Desktop;
    - opens the **setup wizard** in your browser.
 3. The wizard has six short steps:
-   1. **Claude and your CV:** sign in to Claude with one click, then upload your CV and, if you want, a photo.
-   2. **Your profile:** Claude reads your CV into your profile. You check it and choose your **honest language levels**. Nothing is invented: unclear points become questions.
-   3. **Your search:** country, home city, cities to search and the kind of job you want, in your own words. Claude drafts search terms, location filters and CV styles for you.
+   1. **AI connection and your CV:** choose your AI provider and sign in, then upload your CV and, if you want, a photo.
+   2. **Your profile:** The AI reads your CV into your profile. You check it and choose your **honest language levels**. Nothing is invented: unclear points become questions.
+   3. **Your search:** country, home city, cities to search and the kind of job you want, in your own words. The AI drafts search terms, location filters and CV styles for you.
    4. **Email reports:** where to send the report, and the account to send it from. For Gmail you paste an *app password*; the wizard shows where to get it. A test email checks it.
    5. **Schedule:** every day, weekdays, Mon/Wed/Fri, twice a week or once a week, at the time you choose.
    6. **Finish:** the first search starts in its own window, and the Desktop icon is created.
@@ -295,7 +295,10 @@ vjh evaluate
 **How the AI is reached** (`llm.backend`):
 
 - **`claude_code` (default):** your subscription through Claude Code. No extra bill; at most 40 jobs a day (`subscription_daily_max_jobs`).
+- **`openai_oauth`:** sign in with an eligible ChatGPT plan. In the setup wizard or **Settings → AI and documents**, select **ChatGPT plan**, click **Switch AI provider**, then **Continue with ChatGPT**. From the terminal, set `llm.backend: openai_oauth` in `config/settings.yaml` and run `vjh openai login`. The two `openai_*_model` settings control the OpenAI models used for ratings and writing.
 - **`api`:** your own Anthropic key in `.env`, billed per call, with a daily cost cap.
+
+For ChatGPT, Job Hunter saves renewable credentials in your OS user data folder, outside the project. Use `vjh openai accounts` to see saved registrations and `vjh openai logout` to disconnect the active session. Use `vjh openai login --new` to connect another account. Plan usage is subject to your ChatGPT allowance.
 
 Results, best first:
 
@@ -529,8 +532,9 @@ vjh notify test
 | `vjh` is not recognised | Run the two commands at the top of [section 3](#3-daily-use-in-5-minutes), or use the full path: `& ".\.venv\Scripts\vjh.exe" status` |
 | `running scripts is disabled` | Run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | `Database missing or out of date` | Run `vjh init` (makes a backup first). If you use Claude Code: run database commands in your own terminal, not in Claude's sandbox (see `CLAUDE.md`). |
+| ChatGPT is not connected | Run `vjh openai login` on the computer running Job Hunter. |
 | `Claude Code is not logged in` | Run `claude auth login`, then `claude auth status`. |
-| Evaluation stops with a usage limit | Your Claude plan's limit was reached; the rest waits for the next run. Lower `subscription_daily_max_jobs` if it happens often. |
+| Evaluation stops with a usage limit | Your AI plan's limit was reached; the rest waits for the next run. Lower `subscription_daily_max_jobs` if it happens often. |
 | Email: `almost ready…` or `Username and Password not accepted` | Put a Gmail **app password**, without spaces, after `SMTP_PASSWORD=` in `.env`, and save the file. |
 | A source is *failing* or *stale* | `vjh sources list` shows the error; re-check with `vjh sources check`. Websites change. |
 | No PDF was created | Microsoft Word must be installed and not blocked by a dialog. The `.docx` is always there. On Linux: LibreOffice Writer must be installed (the run's notes say what failed). |

@@ -98,12 +98,14 @@ class ModelPrice(_Strict):
 class LLMSettings(_Strict):
     # "claude_code": your Claude subscription via the Claude Code CLI (no API key, no per-call bill)
     # "api": the Anthropic API with ANTHROPIC_API_KEY (billed per call)
-    backend: Literal["claude_code", "api"] = "claude_code"
+    backend: Literal["claude_code", "openai_oauth", "api"] = "claude_code"
     claude_cli: str = "claude"
     cli_timeout_seconds: int = Field(default=600, ge=30)
     subscription_daily_max_jobs: int = Field(default=40, ge=1)
     screening_model: str                 # used for job evaluation (Phase 3)
     strong_model: str                    # used for document writing (Phase 4)
+    openai_screening_model: str = "gpt-6.2-sol"
+    openai_strong_model: str = "gpt-6.2-sol"
     daily_cost_cap_usd: float = Field(ge=0)
     max_retries: int = Field(ge=0)
     effort: str = "medium"               # low | medium | high | xhigh | max
@@ -112,6 +114,14 @@ class LLMSettings(_Strict):
     max_failures_per_job: int = Field(default=2, ge=1)
     letter_revision: bool = True         # second AI pass that edits cover letters for natural wording
     prices: dict[str, ModelPrice] = {}
+
+    @property
+    def evaluation_model(self) -> str:
+        return self.openai_screening_model if self.backend == "openai_oauth" else self.screening_model
+
+    @property
+    def writing_model(self) -> str:
+        return self.openai_strong_model if self.backend == "openai_oauth" else self.strong_model
 
     def price_for(self, model: str) -> ModelPrice | None:
         return self.prices.get(model)

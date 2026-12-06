@@ -301,7 +301,7 @@ def ai_review(llm: LLM, *, text: str, other_text: str | None, kind: str, lang: s
         if other_text else ""
     user = (f"DOCUMENT TYPE: {kind}, language: {lang}\n\nDOCUMENT:\n{text}{other}\n\n"
             + build_user_message(job).replace("Evaluate this job for the candidate.", "JOB AD:"))
-    res = llm.complete_json(system=system, user=user, schema=QA_SCHEMA, model=settings.llm.strong_model)
+    res = llm.complete_json(system=system, user=user, schema=QA_SCHEMA, model=settings.llm.writing_model)
     if res.stop_reason in ("refusal", "max_tokens"):
         return [Issue("error", "other", f"AI review did not complete ({res.stop_reason})", source="ai")], ""
     data = json.loads(res.text)

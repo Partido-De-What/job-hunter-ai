@@ -15,13 +15,8 @@ import tempfile
 from pathlib import Path
 
 from ..models.settings import LLMSettings
+from .client import BackendUnavailable as BackendUnavailable
 from .client import LLMResult
-
-
-class BackendUnavailable(Exception):
-    """The backend cannot serve any more requests right now (not logged in, usage limit,
-    CLI missing). The evaluation run stops instead of failing every remaining job."""
-
 
 _STOP_WORDS = ("not logged in", "please run /login", "usage limit", "rate limit", "limit reached",
                "credit balance", "authentication", "invalid api key", "oauth")

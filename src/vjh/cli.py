@@ -117,6 +117,9 @@ def cmd_status(cfg: AppConfig) -> int:
         else:
             problems += 1
             _fail("AI backend is 'api' but ANTHROPIC_API_KEY is not set in .env")
+    elif llm.backend == "openai_oauth":
+        connected, why = cli_pipeline.backend_ready(cfg)
+        (_ok if connected else _warn)(f"AI: {why} (model {llm.evaluation_model})")
     else:
         _ok(f"AI: Claude subscription via Claude Code (model {llm.screening_model}); "
             "login check: vjh evaluate --dry-run")
@@ -357,6 +360,8 @@ def main(argv: list[str] | None = None) -> int:
     p_text.add_argument("--employer", required=True)
     p_text.add_argument("--url")
 
+    from . import cli_openai
+    cli_openai.add_parsers(sub)
     cli_pipeline.add_parsers(sub)
     cli_docs.add_parsers(sub)
     cli_track.add_parsers(sub)
@@ -369,6 +374,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Configuration error: {exc}", file=sys.stderr)
         return 2
 
+    if args.command == "openai":
+        return cli_openai.dispatch(cfg, args)
     rc = cli_pipeline.dispatch(cfg, args, cmd_collect)
     if rc is None:
         rc = cli_docs.dispatch(cfg, args)

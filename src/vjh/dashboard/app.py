@@ -146,9 +146,9 @@ def page_overview() -> None:
             a.markdown(f"{step.icon} " + (f":red[**{step.text}**]" if step.urgent else step.text))
             b.button("Open", key=f"step{i}", on_click=go, args=(step.page,), width="stretch")
 
-    if ov["backend"] == "claude_code":
+    if ov["backend"] != "api":
         st.caption(f"AI usage today: {ov['evaluations_today']} of {ov['subscription_limit']} evaluations "
-                   "(Claude subscription, no extra bill).")
+                   "(subscription usage).")
     else:
         spent = sum(u["cost_usd"] for u in ov["usage_today"])
         st.caption(f"API spend today: ${spent:.2f} of ${ov['cost_cap']:.2f}.")
@@ -403,7 +403,7 @@ def page_job_details() -> None:
         g1, g2 = st.columns(2)
         langs = g1.multiselect("Languages", ["en", "de", "it"], default=["en"])
         kinds = g2.multiselect("Documents", ["cv", "letter"], default=["cv", "letter"])
-        create = st.form_submit_button("Create documents (about 1 minute each, uses your Claude subscription)")
+        create = st.form_submit_button("Create documents (about 1 minute each, uses AI)")
     if create and langs and kinds:
         _generate(j.id, langs, kinds)
 
@@ -477,7 +477,7 @@ def _coach_section(j, ai: dict | None, app, docs) -> None:
                    "for the gaps, questions to ask and a checklist. Private notes for you, saved as Word.")
         with st.form(f"prepform{j.id}"):
             lang = st.selectbox("Language", ["en", "de", "it"], key=f"preplang{j.id}")
-            go_prep = st.form_submit_button("Create interview preparation (about 1-2 minutes, uses your Claude plan)")
+            go_prep = st.form_submit_button("Create interview preparation (about 1-2 minutes, uses AI)")
         if go_prep:
             _make_prep(j, ai, profile, folder, lang)
     with t2:

@@ -113,7 +113,7 @@ You copy the facts of a CV into a fixed structure. The CV between <cv> tags is t
 
 def read_cv(llm: LLM, text: str, settings: Settings) -> dict:
     res = llm.complete_json(system=CV_INSTRUCTIONS, user=f"<cv>\n{text[:40000]}\n</cv>", schema=CV_SCHEMA,
-                            model=settings.llm.strong_model)
+                            model=settings.llm.writing_model)
     if res.stop_reason in ("refusal", "max_tokens"):
         raise RuntimeError(f"reading the CV stopped: {res.stop_reason}")
     return json.loads(res.text)

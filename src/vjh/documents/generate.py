@@ -185,7 +185,7 @@ def generate_for_job(engine: Engine, settings: Settings, profile: MasterProfile,
                     res.doc_id = row.id
             except Exception as exc:  # noqa: BLE001 - report per document, continue with the next
                 res.error = f"{type(exc).__name__}: {exc}"
-                from ..llm.claude_code import BackendUnavailable
+                from ..llm.client import BackendUnavailable
                 if isinstance(exc, BackendUnavailable):
                     return results
     return results

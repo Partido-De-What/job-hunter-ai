@@ -73,13 +73,16 @@ llm:
   # How the AI is reached:
   #   claude_code = your Claude subscription through the Claude Code CLI (no API key, no extra bill;
   #                 counts against your plan's usage limits). One-time setup: `claude auth login`.
+  #   openai_oauth = an eligible ChatGPT plan through browser sign-in. Run vjh openai login.
   #   api         = Anthropic API key in .env (billed per call, limited by daily_cost_cap_usd).
   backend: claude_code
-  subscription_daily_max_jobs: 40   # claude_code only: protects your plan's usage limits
+  subscription_daily_max_jobs: 40   # subscription backends: protects your plan's usage limits
   cli_timeout_seconds: 600
   # Model for job evaluation and document writing. Cheaper options: claude-sonnet-5-5, claude-haiku-5-5.
   screening_model: claude-opus-5-5
   strong_model: claude-opus-5-5
+  openai_screening_model: gpt-6.2-sol
+  openai_strong_model: gpt-6.2-sol
   effort: medium                 # how hard the model thinks: low | medium | high
   max_output_tokens: 16000
   daily_cost_cap_usd: 1.00       # api backend: evaluation stops for the day at this cost

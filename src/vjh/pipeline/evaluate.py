@@ -17,8 +17,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from ..db.tables import ApiUsageRow, JobEvaluationRow, JobRow, RunRow
-from ..llm.claude_code import BackendUnavailable
-from ..llm.client import LLM, estimate_cost
+from ..llm.client import LLM, BackendUnavailable, estimate_cost
 from ..llm.prompts import build_system_prompt, build_user_message
 from ..llm.schema import evaluation_schema
 from ..models.common import JobStatus
@@ -51,7 +50,7 @@ def spent_today(session: Session, now: datetime) -> float:
                                 .where(ApiUsageRow.called_at >= start)) or 0.0)
 
 
-PURPOSES = {"api": "evaluate", "claude_code": "evaluate_subscription"}
+PURPOSES = {"api": "evaluate", "claude_code": "evaluate_subscription", "openai_oauth": "evaluate_openai"}
 
 
 def calls_today(session: Session, now: datetime, purpose: str) -> int:
@@ -62,7 +61,7 @@ def calls_today(session: Session, now: datetime, purpose: str) -> int:
 
 def failures_for(session: Session, job: JobRow, model: str) -> int:
     return session.scalar(select(func.count()).select_from(ApiUsageRow).where(
-        ApiUsageRow.job_id == job.id, ApiUsageRow.success.is_(False),
+        ApiUsageRow.job_id == job.id, ApiUsageRow.success.is_(False), ApiUsageRow.model == model,
         ApiUsageRow.purpose.in_(PURPOSES.values()))) or 0
 
 
@@ -127,7 +126,7 @@ def evaluate_jobs(engine: Engine, settings: Settings, profile: MasterProfile, ll
     force=True ignores the cache (e.g. after the instructions changed)."""
     log = log or logging.getLogger("vjh.evaluate")
     now = now or datetime.now()
-    model = settings.llm.screening_model
+    model = settings.llm.evaluation_model
     backend = settings.llm.backend
     purpose = PURPOSES[backend]
     # Subscription calls are not billed per call: record $0 and limit by job count instead.
@@ -180,7 +179,7 @@ def evaluate_jobs(engine: Engine, settings: Settings, profile: MasterProfile, ll
             if backend == "api" and spent_today(s, now) >= settings.llm.daily_cost_cap_usd:
                 summary.stopped_by_cap = True
                 break
-            if backend == "claude_code" and calls_today(s, now, purpose) >= settings.llm.subscription_daily_max_jobs:
+            if backend != "api" and calls_today(s, now, purpose) >= settings.llm.subscription_daily_max_jobs:
                 summary.stopped_by_cap = True
                 break
             if llm is None:

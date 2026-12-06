@@ -298,10 +298,12 @@ def overview(session: Session, now: datetime, settings) -> dict:
     src = sources_frame(session, now)
     problems = src[src["state"].isin(["failing", "stale", "never collected"])]
     last_run = session.scalar(select(RunRow).order_by(RunRow.id.desc()).limit(1))
+    from ..pipeline.evaluate import PURPOSES
+    purpose = PURPOSES[settings.llm.backend]
     return {
         "new_today": new_today, "job_status": status_counts, "applications": app_counts,
         "usage_today": [{"purpose": p, "calls": n, "cost_usd": round(c, 4)} for p, n, c in usage],
-        "evaluations_today": sum(n for p, n, _ in usage if p.startswith("evaluate")),
+        "evaluations_today": sum(n for p, n, _ in usage if p == purpose),
         "subscription_limit": settings.llm.subscription_daily_max_jobs,
         "cost_cap": settings.llm.daily_cost_cap_usd, "backend": settings.llm.backend,
         "due": due_items(session, today, 7), "source_problems": problems,

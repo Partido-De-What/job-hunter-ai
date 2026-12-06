@@ -14,7 +14,7 @@ from .config import AppConfig, load_profile, load_yaml, secret_present
 from .db import migrate
 from .db.tables import JobEvaluationRow, JobRow
 from .models.common import JobStatus
-from .pipeline.evaluate import evaluate_jobs, spent_today
+from .pipeline.evaluate import PURPOSES, calls_today, evaluate_jobs, spent_today
 from .pipeline.stage1 import Rules, run_stage1
 
 EST_COST_PER_JOB = (0.03, 0.08)   # rough USD range per evaluation with Opus 5.5, effort medium
@@ -49,6 +49,10 @@ def cmd_filter(cfg: AppConfig) -> int:
 
 
 def _llm(cfg: AppConfig):
+    if cfg.settings.llm.backend == "openai_oauth":
+        from .llm.openai_oauth import ChatGPTAuth
+        from .llm.openai_responses import OpenAILLM
+        return OpenAILLM(cfg.settings.llm, ChatGPTAuth.for_project(cfg.root))
     if cfg.settings.llm.backend == "claude_code":
         from .llm.claude_code import ClaudeCodeLLM
         return ClaudeCodeLLM(cfg.settings.llm)
@@ -59,6 +63,14 @@ def _llm(cfg: AppConfig):
 def backend_ready(cfg: AppConfig) -> tuple[bool, str]:
     """Is the configured AI backend usable? Returns (ok, explanation)."""
     llm_cfg = cfg.settings.llm
+    if llm_cfg.backend == "openai_oauth":
+        from .llm.client import BackendUnavailable
+        from .llm.openai_oauth import ChatGPTAuth
+        try:
+            account = ChatGPTAuth.for_project(cfg.root).connection()
+        except BackendUnavailable as exc:
+            return False, str(exc)
+        return True, f"ChatGPT connected ({account})"
     if llm_cfg.backend == "api":
         if secret_present("ANTHROPIC_API_KEY") or secret_present("ANTHROPIC_AUTH_TOKEN"):
             return True, "Anthropic API key found"
@@ -91,16 +103,16 @@ def cmd_evaluate(cfg: AppConfig, limit: int | None, job_ids: list[int] | None, d
                 spent = spent_today(s, __import__("datetime").datetime.now())
             n = summary.pending if limit is None else min(limit, summary.pending)
             print(f"  {summary.pending} job(s) waiting for evaluation; this run would evaluate {n}.")
-            print(f"  Backend: {llm_cfg.backend} | model {llm_cfg.screening_model}, effort {llm_cfg.effort}")
+            effort = "" if llm_cfg.backend == "openai_oauth" else f", effort {llm_cfg.effort}"
+            print(f"  Backend: {llm_cfg.backend} | model {llm_cfg.evaluation_model}{effort}")
             if llm_cfg.backend == "api":
                 lo, hi = EST_COST_PER_JOB
                 print(f"  Rough cost: ${n * lo:.2f}-${n * hi:.2f} (about ${lo}-${hi} per job).")
                 print(f"  Spent today: ${spent:.2f} of the ${llm_cfg.daily_cost_cap_usd:.2f} daily cap.")
             else:
                 with Session(engine) as s:
-                    from .pipeline.evaluate import calls_today
-                    used = calls_today(s, __import__("datetime").datetime.now(), "evaluate_subscription")
-                print(f"  No extra bill (your Claude subscription). Used today: {used} of "
+                    used = calls_today(s, __import__("datetime").datetime.now(), PURPOSES[llm_cfg.backend])
+                print(f"  Plan evaluations today: {used} of "
                       f"{llm_cfg.subscription_daily_max_jobs} jobs (subscription_daily_max_jobs).")
             ok, why = backend_ready(cfg)
             (_ok if ok else _warn)(why)
