@@ -369,8 +369,7 @@ vjh docs approve 3
 
 Statuses: `new → recommended → under_review → documents_generated → approved → applied → interview → offer`, plus `rejected` and `archived`.
 
-- Automatic steps only move forward, up to `approved`.
-- **You** set `applied` and everything after it.
+- Job Hunter prepares applications up to `approved`. **You** mark them as `applied`. Later stages can be managed manually or through Gmail reply tracking.
 - The history can never be edited or deleted.
 
 ```powershell
@@ -398,6 +397,20 @@ vjh feedback report
 The report suggests changes, for example titles to exclude or a different threshold. **It never changes anything by itself.**
 
 ---
+
+### Gmail reply tracking
+
+Connect Gmail to check for application acknowledgements, interview invitations, offers, and rejections. Job Hunter suggests a match using your submitted jobs and confirmed Gmail threads. Review, link, or ignore replies on the **Application replies** page. Linked replies appear on the job's page with a link back to Gmail.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), enable the Gmail API, configure the OAuth consent screen, and create a **Desktop app** OAuth client. If the OAuth app is in Testing, add your Gmail account as a test user. Google usually expires test-app refresh tokens after seven days.
+2. Set `GMAIL_OAUTH_CLIENT_ID` and `GMAIL_OAUTH_CLIENT_SECRET` in your private `.env`. Run `vjh replies connect` from the Job Hunter folder and approve read-only Gmail access in your browser.
+3. Run `vjh init` to upgrade an existing installation. Use **Application replies → Check Gmail now** or `vjh replies check`. Enable **Check Gmail during each daily run** to include reply counts in your daily report.
+
+By default, you confirm each link and any suggested status change. The optional automatic status setting applies to clear stage changes from a sender you have already linked in the same thread. Job Hunter never infers that you submitted an application.
+
+Matching runs locally. The app reads messages through Google's read-only Gmail API, keeps reply metadata in the local database, and stores the Gmail OAuth session in your OS user data folder. It does not store full message bodies or send them to an AI provider. Run `vjh replies disconnect` to end the connection.
+
+Workflow inspired by [JobOps post-application tracking](https://jobops.dakheera47.com/docs/features/post-application-tracking).
 
 ## 8. The dashboard
 

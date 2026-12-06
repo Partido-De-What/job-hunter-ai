@@ -104,6 +104,26 @@ class ApplicationEventRow(Base):
     note: Mapped[str] = mapped_column(Text, default="")
 
 
+class ApplicationReplyRow(Base):
+    __tablename__ = "application_replies"
+    __table_args__ = (
+        UniqueConstraint("mailbox", "message_id", name="uq_application_reply_message"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    mailbox: Mapped[str] = mapped_column(String(320))
+    message_id: Mapped[str] = mapped_column(String(100))
+    thread_id: Mapped[str | None] = mapped_column(String(100), index=True)
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id"), index=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime)
+    discovered_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    sender: Mapped[str | None] = mapped_column(String(320))
+    subject: Mapped[str | None] = mapped_column(String(500))
+    kind: Mapped[str | None] = mapped_column(String(30))
+    state: Mapped[str] = mapped_column(String(20), index=True)
+    confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class GeneratedDocumentRow(Base):
     __tablename__ = "generated_documents"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

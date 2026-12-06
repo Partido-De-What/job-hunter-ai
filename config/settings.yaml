@@ -126,6 +126,10 @@ automation:
   auto_documents_max_per_day: 2    # protects your Claude plan's usage limits
   email_enabled: true              # mail settings go in .env (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, NOTIFY_TO)
   email_only_when_news: true       # no email on days with nothing new, nothing due and no errors
+  check_application_replies: false  # read recruiter replies from connected Gmail during each daily run
+  auto_update_from_replies: false   # allow automatic status changes in confirmed Gmail threads
+  reply_lookback_days: 30
+  reply_max_messages: 100
   report_days_back: 1              # the report covers jobs found in the last N days
   log_retention_days: 90           # delete run logs (data/logs) older than this; nothing else is deleted
   db_backups_keep: 10              # keep the newest N database backups (vjh.db.bak-*)

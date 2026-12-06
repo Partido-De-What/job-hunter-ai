@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..dashboard.data import applied_jobs, applied_label, salary_text, sources_frame
-from ..db.tables import ApiUsageRow, GeneratedDocumentRow, JobEvaluationRow, JobRow, RunRow
+from ..db.tables import ApiUsageRow, ApplicationReplyRow, GeneratedDocumentRow, JobEvaluationRow, JobRow, RunRow
 from ..scoring.red_flags import job_flags
 from ..tracker.service import due_items
 
@@ -37,6 +37,7 @@ class DailyReport:
     usage: dict[str, int] = field(default_factory=dict)
     recommend_min_score: float = 70
     subject_prefix: str = ""
+    application_replies: int = 0
 
     @property
     def new_total(self) -> int:
@@ -49,12 +50,14 @@ class DailyReport:
     @property
     def has_news(self) -> bool:
         """Worth an email: new good matches, new documents, something due, or a problem."""
-        return bool(self.top_matches or self.documents or self.due or self.run_errors
+        return bool(self.top_matches or self.documents or self.due or self.run_errors or self.application_replies
                     or any(not s.ok for s in self.steps) or self.source_problems)
 
     @property
     def subject(self) -> str:
         parts = [f"{len(self.top_matches)} good match(es)" if self.top_matches else "no new good matches"]
+        if self.application_replies:
+            parts.append(f"{self.application_replies} application " + ("reply" if self.application_replies == 1 else "replies"))
         if self.due:
             parts.append(f"{len(self.due)} due")
         if self.run_errors or any(not s.ok for s in self.steps):
@@ -67,6 +70,9 @@ def build_daily_report(session: Session, now: datetime, settings, steps: list[St
     since = datetime.combine(now.date() - timedelta(days=days - 1), datetime.min.time())
     rep = DailyReport(day=now.date(), since=since, steps=steps or [],
                       recommend_min_score=settings.thresholds.recommend_min_score)
+    if settings.automation.check_application_replies:
+        rep.application_replies = int(session.scalar(select(func.count()).select_from(ApplicationReplyRow).where(
+            ApplicationReplyRow.discovered_at >= since, ApplicationReplyRow.state.in_(["pending", "linked"]))) or 0)
     rep.new_by_source = dict(session.execute(
         select(JobRow.source, func.count()).where(JobRow.discovered_at >= since).group_by(JobRow.source)).all())
     seen: set[int] = set()
@@ -138,6 +144,9 @@ TEMPLATE = """<!doctype html>
 {% for d in r.documents %}<tr><td>#{{ d.id }}</td><td>#{{ d.job }} {{ d.employer }}</td><td>{{ d.type }} ({{ d.language }})</td>
 <td class="{{ 'ok' if 'passed' in d.status else 'bad' }}">{{ d.status }}</td></tr>{% endfor %}</table>
 <p class="muted">Read them and approve in the dashboard (Documents) or with: vjh docs approve &lt;id&gt;</p>{% endif %}
+
+{% if r.application_replies %}<h2>Application replies</h2>
+<p>{{ r.application_replies }} new application {{ "reply" if r.application_replies == 1 else "replies" }}. Open Application replies in the dashboard to review them.</p>{% endif %}
 
 <h2>Due in the next 7 days</h2>
 {% if r.due %}<table><tr><th>Date</th><th>What</th><th>Job</th></tr>

@@ -96,6 +96,14 @@ def run_daily(cfg, *, collect: Callable, filter_: Callable, evaluate: Callable, 
         return all(c == 0 for c in codes), f"{len(picks)} job(s): " + ", ".join(f"#{j} ({lang})" for j, lang in picks)
     _step(res, "Documents for top matches", do_docs)
 
+    if auto.check_application_replies:
+        from ..tracker.replies import sync_replies
+
+        def do_replies():
+            return True, sync_replies(cfg, now=now).summary
+
+        _step(res, "Gmail application replies", do_replies)
+
     def do_housekeeping():
         from .housekeeping import clean
         logs, backups = clean(cfg.data_dir / "logs", cfg.db_path, log_days=auto.log_retention_days,

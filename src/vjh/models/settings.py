@@ -159,6 +159,10 @@ class AutomationSettings(_Strict):
     auto_documents_max_per_day: int = Field(default=2, ge=0, le=10)
     email_enabled: bool = True                # needs SMTP_* and NOTIFY_TO in .env
     email_only_when_news: bool = True         # skip the email on quiet days
+    check_application_replies: bool = False   # Gmail tracking requires a separate opt-in
+    auto_update_from_replies: bool = False     # only for a confirmed sender and thread
+    reply_lookback_days: int = Field(default=30, ge=1, le=90)
+    reply_max_messages: int = Field(default=100, ge=1, le=500)
     report_days_back: int = Field(default=1, ge=1, le=14)
     log_retention_days: int = Field(default=90, ge=7)    # run logs older than this are deleted
     db_backups_keep: int = Field(default=10, ge=1)       # newest database backups kept

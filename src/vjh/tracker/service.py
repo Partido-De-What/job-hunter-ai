@@ -1,6 +1,6 @@
 """Application tracker. Every status change is a new row in application_events (append-only,
-enforced by database triggers). Automatic changes only move forward and never past 'approved':
-'applied' and everything after it are always set by the user."""
+enforced by database triggers). The job pipeline only advances as far as 'approved'.
+The user marks applications as 'applied'. Optional Gmail tracking handles later replies."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from ..models.common import ApprovalStatus
 PIPELINE = [S.NEW, S.RECOMMENDED, S.UNDER_REVIEW, S.DOCUMENTS_GENERATED, S.APPROVED, S.APPLIED,
             S.INTERVIEW, S.OFFER]
 TERMINAL = {S.REJECTED, S.ARCHIVED, S.OFFER}
-AUTO_MAX = S.APPROVED            # automation never sets applied / interview / offer / rejected
+AUTO_MAX = S.APPROVED            # limit for pre-application automation
 DEFAULT_FOLLOW_UP_DAYS = 10
 
 

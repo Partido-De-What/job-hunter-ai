@@ -65,6 +65,9 @@ def text_summary(rep: DailyReport) -> str:
         lines.append("No new jobs above the recommendation threshold.")
     if rep.documents:
         lines.append(f"\n{len(rep.documents)} document(s) created - review them in the dashboard.")
+    if rep.application_replies:
+        noun = "reply" if rep.application_replies == 1 else "replies"
+        lines.append(f"\n{rep.application_replies} new application {noun}. See Application replies in the dashboard.")
     for d in rep.due:
         lines.append(f"Due {d['when']}: {d['kind']} - #{d['job']} {d['title']}")
     for e in rep.run_errors:

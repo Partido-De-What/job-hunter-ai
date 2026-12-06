@@ -8,6 +8,7 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import cli_replies
 from .cli_pipeline import _fail, _ok, _warn
 from .config import AppConfig, load_yaml
 from .db import migrate
@@ -20,6 +21,7 @@ STATUSES = [s.value for s in ApplicationStatus]
 
 
 def add_parsers(sub) -> None:
+    cli_replies.add_parsers(sub)
     t = sub.add_parser("track", help="Application tracker")
     ts = t.add_subparsers(dest="track_cmd", required=True)
     ls = ts.add_parser("list", help="List applications")
@@ -250,6 +252,8 @@ def cmd_due(engine, days: int) -> int:
 
 
 def dispatch(cfg: AppConfig, args) -> int | None:
+    if args.command == "replies":
+        return cli_replies.dispatch(cfg, args)
     if args.command == "shortcut":
         return cmd_shortcut(cfg, args.remove)
     if args.command == "setup":

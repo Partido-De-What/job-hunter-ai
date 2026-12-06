@@ -22,7 +22,7 @@ from vjh.db import migrate
 from vjh.db.tables import GeneratedDocumentRow
 from vjh.models.common import ApplicationStatus, ApprovalStatus
 
-PAGES = ["Overview", "Progress", "Jobs", "Job details", "Applications", "Documents", "Sources", "Logs & errors",
+PAGES = ["Overview", "Progress", "Jobs", "Job details", "Applications", "Application replies", "Documents", "Sources", "Logs & errors",
          "Feedback", "Import a job", "Settings"]
 APP_STATUSES = [s.value for s in ApplicationStatus]
 CATEGORY_LABEL = {"excellent": "Excellent", "strong": "Strong", "good_potential": "Good potential",
@@ -383,6 +383,10 @@ def page_job_details() -> None:
     else:
         st.info("Not evaluated yet. Evaluate it with: `vjh evaluate --job " + str(j.id) + "`")
 
+    if d["applied"]:
+        from vjh.dashboard.reply_pages import job_replies
+        job_replies(engine, j.id)
+
     with st.expander("Job advertisement text"):
         st.text(j.description or "(no text)")
 
@@ -721,6 +725,13 @@ def _set_doc(doc_id: int, approve: bool) -> None:
     st.rerun()
 
 
+def page_application_replies() -> None:
+    from vjh.dashboard.reply_pages import tracking_inbox
+
+    page_header("Application replies", "Check Gmail for recruiter replies and link them to submitted applications.")
+    tracking_inbox(cfg, engine)
+
+
 def page_applications() -> None:
     page_header("Applications", "Where each application stands. Board for the overview, Table for changes.")
     with session() as s:
@@ -969,6 +980,6 @@ if IN_SETUP:
     setup.page_setup(cfg)                     # first start: the wizard instead of empty pages
 else:
     {"Overview": page_overview, "Progress": page_progress, "Jobs": page_jobs, "Job details": page_job_details,
-     "Applications": page_applications, "Documents": page_documents, "Sources": page_sources,
+     "Applications": page_applications, "Application replies": page_application_replies, "Documents": page_documents, "Sources": page_sources,
      "Logs & errors": page_logs, "Feedback": page_feedback, "Import a job": page_import,
      "Settings": lambda: setup.page_settings(cfg)}[page]()

@@ -9,11 +9,11 @@ FIXTURES = Path(__file__).parent / "fixtures"
 # The worked-example configuration, frozen for tests, so tests pass whatever a user puts in config/.
 EXAMPLE_ROOT = FIXTURES / "example_project"
 SECRET_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "SMTP_HOST", "SMTP_PORT", "SMTP_USER",
-               "SMTP_PASSWORD", "NOTIFY_TO")
+               "SMTP_PASSWORD", "NOTIFY_TO", "GMAIL_OAUTH_CLIENT_ID", "GMAIL_OAUTH_CLIENT_SECRET")
 
 
 @pytest.fixture(autouse=True)
-def no_real_secrets(monkeypatch):
+def no_real_secrets(monkeypatch, tmp_path):
     """Every test: no real API keys or mail settings, and the real .env is never read.
     A test can therefore never send a real email or use a real account by mistake."""
     import subprocess
@@ -21,6 +21,8 @@ def no_real_secrets(monkeypatch):
     import vjh.config
     import vjh.llm.claude_code
     import vjh.llm.client
+    import vjh.tracker.gmail
+    monkeypatch.setattr(vjh.tracker.gmail, "_credential_path", lambda cfg: tmp_path / "fake-gmail.json")
     monkeypatch.setattr(vjh.config, "load_dotenv", lambda *a, **k: False)
     for var in SECRET_VARS:
         monkeypatch.delenv(var, raising=False)
